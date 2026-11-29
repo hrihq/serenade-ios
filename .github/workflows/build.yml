@@ -1,0 +1,38 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Archive (unsigned)
+        run: |
+          xcodebuild -project Serenade.xcodeproj -scheme Serenade \
+            -configuration Release -sdk iphoneos \
+            -derivedDataPath build \
+            -archivePath build/Serenade.xcarchive \
+            CODE_SIGNING_ALLOWED=NO clean archive
+
+      - name: Package .ipa
+        run: |
+          mkdir -p Payload
+          cp -r build/Serenade.xcarchive/Products/Applications/Serenade.app Payload/
+          zip -r serenade-ios-unsigned.ipa Payload
+
+      - name: Upload .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: serenade-ios-ipa
+          path: serenade-ios-unsigned.ipa
